@@ -1,0 +1,73 @@
+[package]
+name       = "btdlib"
+version    = "0.1.0"
+edition    = "2021"
+description = "Buzzster Transport Development Library — stateful high-level client for BTProto"
+
+[lib]
+name       = "btdlib"
+crate-type = ["lib", "cdylib"]
+
+# ── Runtime ────────────────────────────────────────────────────────────────────
+[dependencies]
+tokio     = { version = "1", features = ["full"] }
+
+# ── Transport layer ────────────────────────────────────────────────────────────
+btproto   = { path = "../btproto" }
+
+# ── Serialisation ──────────────────────────────────────────────────────────────
+prost     = "0.12"
+serde     = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# ── Storage ────────────────────────────────────────────────────────────────────
+rusqlite  = { version = "0.31", features = ["bundled"] }
+
+# ── Crypto ─────────────────────────────────────────────────────────────────────
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand          = "0.8"
+zeroize       = { version = "1", features = ["derive"] }
+
+# ── Observability ──────────────────────────────────────────────────────────────
+tracing            = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# ── Error handling ─────────────────────────────────────────────────────────────
+thiserror = "1"
+
+# ── Build ──────────────────────────────────────────────────────────────────────
+[build-dependencies]
+prost-build           = "0.12"
+protoc-bin-vendored   = "3"
+
+# ── Dev ────────────────────────────────────────────────────────────────────────
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+hmac = "0.12"
+sha1 = "0.10"
+base32 = "0.5"
+
+[[example]]
+name = "security_demo"
+path = "examples/security_demo.rs"
+
+[[example]]
+name = "minimal_client"
+path = "examples/minimal_client.rs"
+
+[[example]]
+name = "social_demo"
+path = "examples/social_demo.rs"
+
+[[example]]
+name = "seed_post"
+path = "examples/seed_post.rs"
+
+[[example]]
+name = "debug_feed"
+path = "examples/debug_feed.rs"
+
+[[example]]
+name = "gork_test"
+path = "examples/gork_test.rs"

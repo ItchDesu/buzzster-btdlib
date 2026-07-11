@@ -1,0 +1,812 @@
+syntax = "proto3";
+
+package btdlib.proto;
+
+// Connection states
+enum ConnectionState {
+  CONNECTION_STATE_DISCONNECTED = 0;
+  CONNECTION_STATE_CONNECTING = 1;
+  CONNECTION_STATE_CONNECTED = 2;
+  CONNECTION_STATE_RECONNECTING = 3;
+}
+
+// Authorization states
+enum AuthorizationState {
+  AUTHORIZATION_STATE_UNAUTHORIZED = 0;
+  AUTHORIZATION_STATE_AUTHENTICATING = 1;
+  AUTHORIZATION_STATE_AUTHENTICATED = 2;
+  AUTHORIZATION_STATE_SESSION_EXPIRED = 3;
+}
+
+// Sync states
+enum SyncState {
+  SYNC_STATE_IDLE = 0;
+  SYNC_STATE_SYNCING = 1;
+  SYNC_STATE_SYNCED = 2;
+  SYNC_STATE_FAILED = 3;
+}
+
+// Client options
+message ClientOptions {
+  string host = 1;
+  uint32 port = 2;
+  string server_pubkey = 3;
+  string storage_path = 4;
+  uint32 timeout_secs = 5;
+  uint32 max_retries = 6;
+  bool offline_mode = 7;
+}
+
+// Models persisted in local storage & memory cache
+message UserProfile {
+  string user_id = 1;
+  string identity = 2;
+  uint64 last_seen_ms = 3;
+}
+
+message Wallet {
+  string wallet_id = 1;
+  string user_id = 2;
+  string currency = 3;
+  int64 balance_minor = 4;
+  uint32 decimal_places = 5;
+}
+
+message BalanceSnapshot {
+  string currency = 1;
+  int64 amount_minor = 2;
+  uint32 decimal_places = 3;
+  uint64 updated_at_ms = 4;
+}
+
+message Transaction {
+  string tx_id = 1;
+  uint64 timestamp_secs = 2;
+  int64 amount_minor = 3;
+  string counterpart = 4;
+  string reference = 5;
+  string currency = 6;
+}
+
+// ── Social models (mirrors of the btproto wire types) ──────────────────────
+
+enum FeedKind {
+  FEED_FOLLOWING      = 0;
+  FEED_DISCOVER       = 1;
+  FEED_AUTHOR         = 2;
+  FEED_LIKES          = 3;
+  FEED_HASHTAG        = 4;
+  FEED_BOOKMARKS      = 5;
+  FEED_AUTHOR_REPLIES = 6;
+}
+
+enum FollowsWhich {
+  FOLLOWS_FOLLOWERS = 0;
+  FOLLOWS_FOLLOWING = 1;
+}
+
+enum ModAction {
+  MOD_MUTE    = 0;
+  MOD_UNMUTE  = 1;
+  MOD_BLOCK   = 2;
+  MOD_UNBLOCK = 3;
+}
+
+message PollOption {
+  string text  = 1;
+  uint32 votes = 2;
+}
+
+message Poll {
+  repeated PollOption options = 1;
+  int32  viewer_vote = 2;
+  uint64 ends_at     = 3;
+  uint32 total_votes = 4;
+}
+
+message DmMessage {
+  string message_id = 1;
+  string sender_id  = 2;
+  string text       = 3;
+  uint64 created_at = 4;
+  bool   read       = 5;
+  bool   mine       = 6;
+}
+
+message Conversation {
+  Actor     peer         = 1;
+  DmMessage last_message = 2;
+  uint32    unread_count = 3;
+  uint64    updated_at   = 4;
+}
+
+enum EventKind {
+  EV_POST_CREATED = 0;
+  EV_POST_UPDATED = 1;
+  EV_POST_DELETED = 2;
+  EV_POST_COUNTS  = 3;
+}
+
+message PostDigest {
+  string post_id      = 1;
+  string text         = 2;
+  uint32 like_count   = 3;
+  uint32 repost_count = 4;
+  uint32 reply_count  = 5;
+  bool   edited       = 6;
+  Poll   poll         = 7;
+}
+
+message LinkPreview {
+  string url         = 1;
+  string title       = 2;
+  string description = 3;
+  string image_url   = 4;
+  string site_name   = 5;
+}
+
+message Trend {
+  string tag        = 1;
+  uint32 post_count = 2;
+}
+
+message Actor {
+  string user_id          = 1;
+  string handle           = 2;
+  string display_name     = 3;
+  string bio              = 4;
+  uint64 created_at       = 5;
+  uint32 followers_count  = 6;
+  uint32 following_count  = 7;
+  uint32 posts_count      = 8;
+  uint32 replies_count    = 18;
+  bool   viewer_following = 9;
+  bool   follows_viewer   = 10;
+  string avatar_url       = 11;
+  string banner_url       = 12;
+  bool   verified         = 13;
+  bool   online           = 14;
+  string pinned_post_id   = 15;
+  bool   viewer_muted     = 16;
+  bool   viewer_blocked   = 17;
+}
+
+message MediaItem {
+  string media_id = 1;
+  string url      = 2;
+  string mime     = 3;
+  string kind     = 4;  // "image" | "video"
+}
+
+message Post {
+  string post_id          = 1;
+  Actor  author           = 2;
+  string text             = 3;
+  uint64 created_at       = 4;
+  string reply_to_post_id = 5;
+  string root_post_id     = 6;
+  uint32 like_count       = 7;
+  uint32 repost_count     = 8;
+  uint32 reply_count      = 9;
+  bool   viewer_liked     = 10;
+  bool   viewer_reposted  = 11;
+  string reply_to_handle  = 12;
+  repeated MediaItem media = 13;
+  LinkPreview link_preview = 14;
+  bool   edited            = 15;
+  bool   viewer_bookmarked = 16;
+  uint64 views             = 17;
+  Post   quoted_post       = 18;
+  Poll   poll              = 19;
+}
+
+message FeedItem {
+  Post   post               = 1;
+  string reposted_by_handle = 2;
+  uint64 sort_at            = 3;
+}
+
+message Notification {
+  string id         = 1;
+  string kind       = 2;  // "like" | "repost" | "follow" | "reply"
+  Actor  actor      = 3;
+  string post_id    = 4;
+  string post_text  = 5;
+  uint64 created_at = 6;
+  bool   read       = 7;
+}
+
+// RPC Client Calls (Requests)
+message ClientRequest {
+  uint64 request_id = 1;
+  oneof payload {
+    PingCall ping = 2;
+    AuthCall auth = 3;
+    GetBalanceCall get_balance = 4;
+    TransferCall transfer = 5;
+    GetHistoryCall get_history = 6;
+    GetProfileCall get_profile = 7;
+    CloseSessionCall close_session = 8;
+
+    // Social plane
+    RegisterCall register = 9;
+    CreatePostCall create_post = 10;
+    GetFeedCall get_feed = 11;
+    LikeCall like = 12;
+    RepostCall repost = 13;
+    FollowCall follow = 14;
+    GetActorCall get_actor = 15;
+    GetThreadCall get_thread = 16;
+    SearchActorsCall search_actors = 17;
+    GetNotificationsCall get_notifications = 18;
+    UpdateProfileCall update_profile = 19;
+    UploadMediaCall upload_media = 20;
+    GetTrendsCall get_trends = 21;
+    GetFollowsCall get_follows = 22;
+    EditPostCall edit_post = 23;
+    DeletePostCall delete_post = 24;
+    BookmarkCall bookmark = 25;
+    PinPostCall pin_post = 26;
+    VotePollCall vote_poll = 27;
+    SearchPostsCall search_posts = 28;
+    SendDmCall send_dm = 29;
+    GetConversationsCall get_conversations = 30;
+    GetMessagesCall get_messages = 31;
+    ModerateCall moderate = 32;
+
+    // Account security plane
+    SecurityStatusCall security_status = 33;
+    PasskeyRegisterCall passkey_register = 34;
+    PasskeyListCall passkey_list = 35;
+    PasskeyDeleteCall passkey_delete = 36;
+    PasskeyLoginBeginCall passkey_login_begin = 37;
+    PasskeyLoginFinishCall passkey_login_finish = 38;
+    TotpEnrollBeginCall totp_enroll_begin = 39;
+    TotpEnrollFinishCall totp_enroll_finish = 40;
+    TotpDisableCall totp_disable = 41;
+
+    // Platform passkeys (WebAuthn)
+    PasskeyRegBeginCall passkey_reg_begin = 42;
+    PasskeyRegFinishCall passkey_reg_finish = 43;
+    PasskeyAuthBeginCall passkey_auth_begin = 44;
+    PasskeyAuthFinishCall passkey_auth_finish = 45;
+    GetModerationListCall get_moderation_list = 46;
+  }
+}
+
+enum ModerationKind {
+  MOD_LIST_MUTED   = 0;
+  MOD_LIST_BLOCKED = 1;
+}
+message GetModerationListCall {
+  ModerationKind kind = 1;
+}
+
+message PasskeyRegBeginCall {}
+message PasskeyRegFinishCall {
+  string response_json = 1;
+  string device_name   = 2;
+}
+message PasskeyAuthBeginCall {}
+message PasskeyAuthFinishCall {
+  string flow_id       = 1;
+  string response_json = 2;
+}
+
+// ── Account security calls ─────────────────────────────────────────────────
+message Passkey {
+  string credential_id = 1;
+  string device_name   = 2;
+  uint64 created_at    = 3;
+  uint64 last_used_at  = 4;
+}
+
+message SecurityStatusCall {}
+message PasskeyRegisterCall {
+  string credential_id = 1;
+  bytes  public_key    = 2;
+  string device_name   = 3;
+}
+message PasskeyListCall {}
+message PasskeyDeleteCall {
+  string credential_id = 1;
+}
+message PasskeyLoginBeginCall {
+  string handle = 1;
+}
+message PasskeyLoginFinishCall {
+  string handle        = 1;
+  string credential_id = 2;
+  bytes  signature     = 3;
+}
+message TotpEnrollBeginCall {}
+message TotpEnrollFinishCall {
+  string code = 1;
+}
+message TotpDisableCall {
+  string code = 1;
+}
+
+message PinPostCall {
+  string post_id = 1;  // empty = desfijar
+}
+
+message VotePollCall {
+  string post_id      = 1;
+  uint32 option_index = 2;
+}
+
+message SearchPostsCall {
+  string query  = 1;
+  string cursor = 2;
+  uint32 limit  = 3;
+}
+
+message SendDmCall {
+  string to_handle = 1;
+  string text      = 2;
+}
+
+message GetConversationsCall {
+  string cursor = 1;
+  uint32 limit  = 2;
+}
+
+message GetMessagesCall {
+  string peer_handle = 1;
+  string cursor      = 2;
+  uint32 limit       = 3;
+  bool   mark_read   = 4;
+}
+
+message ModerateCall {
+  string    handle = 1;
+  ModAction action = 2;
+}
+
+message GetFollowsCall {
+  string       handle = 1;
+  FollowsWhich which  = 2;
+  string       cursor = 3;
+  uint32       limit  = 4;
+}
+
+message EditPostCall {
+  string post_id = 1;
+  string text    = 2;
+}
+
+message DeletePostCall {
+  string post_id = 1;
+}
+
+message BookmarkCall {
+  string post_id = 1;
+  bool   undo    = 2;
+}
+
+message GetTrendsCall {
+  uint32 limit = 1;
+}
+
+message UploadMediaCall {
+  string file_name  = 1;
+  string mime       = 2;
+  uint64 size_bytes = 3;
+}
+
+message RegisterCall {
+  string handle       = 1;
+  string password     = 2;
+  string display_name = 3;
+}
+
+message CreatePostCall {
+  string text             = 1;
+  string reply_to_post_id = 2;
+  repeated string media_ids = 3;
+  string quoted_post_id   = 4;
+  repeated string poll_options = 5;
+  uint32 poll_duration_hours = 6;
+}
+
+message GetFeedCall {
+  FeedKind kind         = 1;
+  string   actor_handle = 2;
+  string   cursor       = 3;
+  uint32   limit        = 4;
+  string   hashtag      = 5;
+}
+
+message LikeCall {
+  string post_id = 1;
+  bool   undo    = 2;
+}
+
+message RepostCall {
+  string post_id = 1;
+  bool   undo    = 2;
+}
+
+message FollowCall {
+  string handle = 1;
+  bool   undo   = 2;
+}
+
+message GetActorCall {
+  string handle = 1;  // empty = the authenticated viewer
+}
+
+message GetThreadCall {
+  string post_id = 1;
+}
+
+message SearchActorsCall {
+  string query = 1;
+  uint32 limit = 2;
+}
+
+message GetNotificationsCall {
+  string cursor    = 1;
+  uint32 limit     = 2;
+  bool   mark_read = 3;
+}
+
+message UpdateProfileCall {
+  string display_name    = 1;
+  string bio             = 2;
+  string avatar_media_id = 3;
+  string banner_media_id = 4;
+}
+
+message PingCall {
+  bytes echo_data = 1;
+}
+
+message AuthCall {
+  string identity = 1;
+  bytes credential = 2;
+  string totp_code = 3;  // 6-digit TOTP / recovery code when 2FA is on
+}
+
+message GetBalanceCall {
+  string currency = 1;
+  bool force_refresh = 2;
+}
+
+message TransferCall {
+  string recipient_id = 1;
+  string currency = 2;
+  int64 amount_minor = 3;
+  string reference = 4;
+}
+
+message GetHistoryCall {
+  string currency = 1;
+  uint64 from_epoch = 2;
+  uint64 to_epoch = 3;
+  uint32 page_size = 4;
+  string page_token = 5;
+  bool force_refresh = 6;
+}
+
+message GetProfileCall {}
+
+message CloseSessionCall {}
+
+// RPC Client Results (Responses)
+message ClientResponse {
+  uint64 request_id = 1;
+  bool success = 2;
+  string error_message = 3;
+  oneof payload {
+    PingResult ping = 4;
+    AuthResult auth = 5;
+    GetBalanceResult get_balance = 6;
+    TransferResult transfer = 7;
+    GetHistoryResult get_history = 8;
+    GetProfileResult get_profile = 9;
+
+    // Social plane
+    RegisterResult register = 10;
+    CreatePostResult create_post = 11;
+    GetFeedResult get_feed = 12;
+    LikeResult like = 13;
+    RepostResult repost = 14;
+    FollowResult follow = 15;
+    GetActorResult get_actor = 16;
+    GetThreadResult get_thread = 17;
+    SearchActorsResult search_actors = 18;
+    GetNotificationsResult get_notifications = 19;
+    UpdateProfileResult update_profile = 20;
+    UploadMediaResult upload_media = 21;
+    GetTrendsResult get_trends = 22;
+    GetFollowsResult get_follows = 23;
+    EditPostResult edit_post = 24;
+    DeletePostResult delete_post = 25;
+    BookmarkResult bookmark = 26;
+    PinPostResult pin_post = 27;
+    VotePollResult vote_poll = 28;
+    SearchPostsResult search_posts = 29;
+    SendDmResult send_dm = 30;
+    GetConversationsResult get_conversations = 31;
+    GetMessagesResult get_messages = 32;
+    ModerateResult moderate = 33;
+
+    // Account security plane
+    SecurityStatusResult security_status = 34;
+    PasskeyRegisterResult passkey_register = 35;
+    PasskeyListResult passkey_list = 36;
+    PasskeyDeleteResult passkey_delete = 37;
+    PasskeyLoginBeginResult passkey_login_begin = 38;
+    // passkey_login_finish reuses the auth result (payload = auth)
+    TotpEnrollBeginResult totp_enroll_begin = 39;
+    TotpEnrollFinishResult totp_enroll_finish = 40;
+    TotpDisableResult totp_disable = 41;
+
+    // Platform passkeys (WebAuthn)
+    PasskeyRegBeginResult passkey_reg_begin = 42;
+    PasskeyRegFinishResult passkey_reg_finish = 43;
+    PasskeyAuthBeginResult passkey_auth_begin = 44;
+    // passkey_auth_finish reuses the auth result (payload = auth)
+    GetModerationListResult get_moderation_list = 45;
+  }
+}
+
+message GetModerationListResult {
+  repeated Actor actors = 1;
+}
+
+message PasskeyRegBeginResult {
+  string options_json = 1;
+}
+message PasskeyRegFinishResult {
+  Passkey passkey = 1;
+}
+message PasskeyAuthBeginResult {
+  string flow_id      = 1;
+  string options_json = 2;
+}
+
+message SecurityStatusResult {
+  bool             totp_enabled       = 1;
+  uint32           passkey_count      = 2;
+  repeated Passkey passkeys           = 3;
+  uint32           recovery_remaining = 4;
+}
+message PasskeyRegisterResult {
+  Passkey passkey = 1;
+}
+message PasskeyListResult {
+  repeated Passkey passkeys = 1;
+}
+message PasskeyDeleteResult {}
+message PasskeyLoginBeginResult {
+  bytes           challenge      = 1;
+  repeated string credential_ids = 2;
+}
+message TotpEnrollBeginResult {
+  string secret_base32 = 1;
+  string otpauth_uri   = 2;
+}
+message TotpEnrollFinishResult {
+  repeated string recovery_codes = 1;
+}
+message TotpDisableResult {}
+
+message PinPostResult {
+  string pinned_post_id = 1;
+}
+
+message VotePollResult {
+  string post_id = 1;
+  Poll   poll    = 2;
+}
+
+message SearchPostsResult {
+  repeated FeedItem items       = 1;
+  string            next_cursor = 2;
+}
+
+message SendDmResult {
+  DmMessage message = 1;
+}
+
+message GetConversationsResult {
+  repeated Conversation conversations = 1;
+  string                next_cursor   = 2;
+  uint32                total_unread  = 3;
+}
+
+message GetMessagesResult {
+  Actor              peer        = 1;
+  repeated DmMessage messages    = 2;
+  string             next_cursor = 3;
+}
+
+message ModerateResult {
+  Actor actor = 1;
+}
+
+message GetFollowsResult {
+  repeated Actor actors      = 1;
+  string         next_cursor = 2;
+}
+
+message EditPostResult {
+  Post post = 1;
+}
+
+message DeletePostResult {
+  string post_id = 1;
+}
+
+message BookmarkResult {
+  string post_id           = 1;
+  bool   viewer_bookmarked = 2;
+}
+
+message GetTrendsResult {
+  repeated Trend trends = 1;
+}
+
+message UploadMediaResult {
+  string media_id   = 1;
+  string upload_url = 2;
+  string get_url    = 3;
+  string kind       = 4;
+}
+
+message RegisterResult {
+  bool   registered = 1;
+  string user_id    = 2;
+}
+
+message CreatePostResult {
+  Post post = 1;
+}
+
+message GetFeedResult {
+  repeated FeedItem items       = 1;
+  string            next_cursor = 2;
+}
+
+message LikeResult {
+  string post_id      = 1;
+  uint32 like_count   = 2;
+  bool   viewer_liked = 3;
+}
+
+message RepostResult {
+  string post_id         = 1;
+  uint32 repost_count    = 2;
+  bool   viewer_reposted = 3;
+}
+
+message FollowResult {
+  Actor actor = 1;
+}
+
+message GetActorResult {
+  Actor actor = 1;
+}
+
+message GetThreadResult {
+  repeated Post ancestors = 1;
+  Post          post      = 2;
+  repeated Post replies   = 3;
+}
+
+message SearchActorsResult {
+  repeated Actor actors = 1;
+}
+
+message GetNotificationsResult {
+  repeated Notification notifications = 1;
+  string                next_cursor   = 2;
+  uint32                unread_count  = 3;
+}
+
+message UpdateProfileResult {
+  Actor actor = 1;
+}
+
+message PingResult {
+  bytes echo_data = 1;
+  uint64 rtt_ms = 2;
+}
+
+message AuthResult {
+  bool authenticated = 1;
+  string user_id = 2;
+}
+
+message GetBalanceResult {
+  BalanceSnapshot balance = 1;
+}
+
+message TransferResult {
+  string tx_id = 1;
+}
+
+message GetHistoryResult {
+  repeated Transaction transactions = 1;
+  string next_token = 2;
+}
+
+message GetProfileResult {
+  UserProfile profile = 1;
+}
+
+// Server pushed updates & local state transitions
+message ClientUpdate {
+  oneof payload {
+    UpdateConnectionState connection_state = 1;
+    UpdateAuthorizationState auth_state = 2;
+    UpdateSessionExpired session_expired = 3;
+    UpdateWalletChanged wallet_changed = 4;
+    UpdateBalanceChanged balance_changed = 5;
+    UpdateTransactionAdded transaction_added = 6;
+    UpdateProfileChanged profile_changed = 7;
+    UpdateError error = 8;
+    UpdateSyncProgress sync_progress = 9;
+    UpdateNotificationReceived notification_received = 10;
+    UpdateSocialEvent social_event = 11;
+    UpdateDmReceived dm_received = 12;
+  }
+}
+
+// A direct message pushed by the server in real time.
+message UpdateDmReceived {
+  Actor     from    = 1;
+  DmMessage message = 2;
+}
+
+// A real-time social event pushed by the server (live feeds/counters).
+message UpdateSocialEvent {
+  EventKind  kind   = 1;
+  Post       post   = 2;
+  PostDigest digest = 3;
+}
+
+// A social notification pushed by the server in real time.
+message UpdateNotificationReceived {
+  Notification notification = 1;
+}
+
+message UpdateConnectionState {
+  ConnectionState state = 1;
+}
+
+message UpdateAuthorizationState {
+  AuthorizationState state = 1;
+}
+
+message UpdateSessionExpired {}
+
+message UpdateWalletChanged {
+  Wallet wallet = 1;
+}
+
+message UpdateBalanceChanged {
+  BalanceSnapshot balance = 1;
+}
+
+message UpdateTransactionAdded {
+  Transaction transaction = 1;
+}
+
+message UpdateProfileChanged {
+  UserProfile profile = 1;
+}
+
+message UpdateError {
+  uint32 code = 1;
+  string message = 2;
+}
+
+message UpdateSyncProgress {
+  SyncState state = 1;
+  uint32 progress_pct = 2;
+  string message = 3;
+}
